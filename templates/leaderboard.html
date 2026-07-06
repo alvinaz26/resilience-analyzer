@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard — Resilience Analyzer{% endblock %}
+
+{% block content %}
+<h1>The Resilience Leaderboard</h1>
+<p class="muted" style="margin-bottom:1rem">
+  US large caps ranked by resilience score — who takes a punch and gets back up.
+  Every company you analyze is added automatically.
+</p>
+
+{% if rows %}
+<div class="board-controls">
+  <input type="text" id="board-search" class="board-search"
+         placeholder="Filter by ticker, name, or sector..." autocomplete="off">
+  <span class="muted" id="board-count">{{ rows|length }} companies</span>
+</div>
+
+<div class="sector-filter">
+  <a class="chip {{ 'chip-active' if not active_sector }}" href="{{ url_for('leaderboard') }}">All sectors</a>
+  {% for s in sectors %}
+    <a class="chip {{ 'chip-active' if active_sector == s }}"
+       href="{{ url_for('leaderboard', sector=s) }}">{{ s }}</a>
+  {% endfor %}
+</div>
+
+<section class="card">
+  <table class="board-table" id="board-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th data-sort="text">Company <span class="sort-arrow"></span></th>
+        <th data-sort="text">Sector <span class="sort-arrow"></span></th>
+        <th class="num" data-sort="num">Score <span class="sort-arrow"></span></th>
+        <th class="num" data-sort="num">Mkt Cap <span class="sort-arrow"></span></th>
+        <th class="num" data-sort="num">Worst DD <span class="sort-arrow"></span></th>
+        <th class="num" data-sort="num">Drawdown <span class="sort-arrow"></span></th>
+        <th class="num" data-sort="num">Revenue <span class="sort-arrow"></span></th>
+        <th class="num" data-sort="num">Profit <span class="sort-arrow"></span></th>
+        <th class="num" data-sort="num">Balance <span class="sort-arrow"></span></th>
+        <th class="num" data-sort="num">Cash <span class="sort-arrow"></span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr data-search="{{ (r.ticker ~ ' ' ~ (r.name or '') ~ ' ' ~ (r.sector or ''))|lower }}">
+        <td class="rank"></td>
+        <td data-val="{{ r.ticker }}">
+          <a href="{{ url_for('company', ticker=r.ticker) }}"><strong>{{ r.ticker }}</strong></a>
+          <span class="muted board-name">{{ r.name }}</span>
+        </td>
+        <td class="muted" data-val="{{ r.sector or '' }}">{{ r.sector }}</td>
+        <td class="num" data-val="{{ r.score }}">
+          <span class="board-score score-{{ r.label|lower|replace(' ', '-') }}">{{ r.score }}</span>
+        </td>
+        <td class="num muted" data-val="{{ r.market_cap or 0 }}">{{ r.market_cap|money }}</td>
+        <td class="num" data-val="{{ r.worst_dd if r.worst_dd is not none else -9 }}">
+          {% if r.worst_dd is not none %}
+            <span class="dd-val">{{ '%.0f%%'|format(r.worst_dd * 100) }}</span>
+          {% else %}—{% endif %}
+        </td>
+        <td class="num" data-val="{{ r.drawdown if r.drawdown is not none else -1 }}">{{ r.drawdown if r.drawdown is not none else '—' }}</td>
+        <td class="num" data-val="{{ r.revenue if r.revenue is not none else -1 }}">{{ r.revenue if r.revenue is not none else '—' }}</td>
+        <td class="num" data-val="{{ r.profit if r.profit is not none else -1 }}">{{ r.profit if r.profit is not none else '—' }}</td>
+        <td class="num" data-val="{{ r.balance if r.balance is not none else -1 }}">{{ r.balance if r.balance is not none else '—' }}</td>
+        <td class="num" data-val="{{ r.cash if r.cash is not none else -1 }}">{{ r.cash if r.cash is not none else '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted board-empty" id="board-empty" style="display:none">
+    No match on the board — <a id="board-analyze" href="#">analyze it</a> and it'll be added.
+  </p>
+</section>
+
+<script>
+  const tbody = document.querySelector('#board-table tbody');
+  const searchBox = document.getElementById('board-search');
+  const countEl = document.getElementById('board-count');
+  const emptyEl = document.getElementById('board-empty');
+  const analyzeLink = document.getElementById('board-analyze');
+
+  // Renumber the visible rows (rank column follows current sort + filter)
+  function renumber() {
+    let n = 0;
+    tbody.querySelectorAll('tr').forEach(tr => {
+      if (tr.style.display !== 'none') tr.querySelector('.rank').textContent = ++n;
+    });
+    countEl.textContent = n + ' compan' + (n === 1 ? 'y' : 'ies');
+    emptyEl.style.display = n === 0 ? 'block' : 'none';
+    if (n === 0) {
+      const q = searchBox.value.trim().toUpperCase();
+      analyzeLink.href = '/company/' + encodeURIComponent(q);
+      analyzeLink.textContent = 'analyze "' + q + '"';
+    }
+  }
+  renumber();
+
+  // Live search filter
+  searchBox.addEventListener('input', () => {
+    const q = searchBox.value.trim().toLowerCase();
+    tbody.querySelectorAll('tr').forEach(tr => {
+      tr.style.display = tr.dataset.search.includes(q) ? '' : 'none';
+    });
+    renumber();
+  });
+
+  // Click-to-sort column headers (numeric or text, toggles direction)
+  document.querySelectorAll('#board-table th[data-sort]').forEach((th) => {
+    th.addEventListener('click', () => {
+      const idx = Array.from(th.parentNode.children).indexOf(th);
+      const type = th.dataset.sort;
+      const dir = th.classList.contains('sorted-desc') ? 1 : -1;  // toggle
+      document.querySelectorAll('#board-table th').forEach(h =>
+        h.classList.remove('sorted-asc', 'sorted-desc'));
+      th.classList.add(dir === 1 ? 'sorted-asc' : 'sorted-desc');
+
+      Array.from(tbody.querySelectorAll('tr'))
+        .sort((a, b) => {
+          const av = a.children[idx].dataset.val, bv = b.children[idx].dataset.val;
+          return type === 'num' ? dir * (parseFloat(av) - parseFloat(bv))
+                                : dir * av.localeCompare(bv);
+        })
+        .forEach(tr => tbody.appendChild(tr));
+      renumber();
+    });
+  });
+</script>
+{% else %}
+<section class="card">
+  <h2>No scores cached yet</h2>
+  <p class="muted">Run the batch job once to populate the leaderboard:</p>
+  <p><code>python build_leaderboard.py</code></p>
+  <p class="muted">It scores ~75 large caps (takes a few minutes) and caches the results.
+     You can also just analyze companies one by one — each view adds them here.</p>
+</section>
+{% endif %}
+{% endblock %}
