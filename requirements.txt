@@ -1,0 +1,7 @@
+flask
+yfinance
+pandas
+numpy
+plotly
+python-dotenv
+anthropic
