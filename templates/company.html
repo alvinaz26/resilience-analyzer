@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}{{ c.name }} ({{ c.ticker }}) — Resilience Analyzer{% endblock %}
+
+{% block content %}
+<!-- ── Header: name, score badge, watchlist ───────────────────────── -->
+<section class="company-header">
+  <div>
+    <h1>{{ c.name }} <span class="ticker-tag">{{ c.ticker }}</span></h1>
+    <p class="muted">{{ c.sector or "—" }} · {{ c.industry or "—" }}</p>
+  </div>
+
+  <div class="header-right">
+    {% if result.score is not none %}
+      <div class="score-badge score-{{ result.label|lower|replace(' ', '-') }}">
+        <span class="score-number">{{ result.score }}</span>
+        <span class="score-label">{{ result.label }}</span>
+      </div>
+    {% endif %}
+    <form action="{{ url_for('save', ticker=c.ticker) }}" method="post">
+      <input type="hidden" name="name" value="{{ c.name }}">
+      <input type="hidden" name="score" value="{{ result.score or '' }}">
+      <button type="submit" class="btn-outline">{{ '★ Watchlisted' if saved else '＋ Watchlist' }}</button>
+    </form>
+  </div>
+</section>
+
+<!-- ── TradingView-style section tabs ─────────────────────────────── -->
+<nav class="tab-bar" id="tab-bar">
+  <button class="tab active" data-panel="panel-overview">Overview</button>
+  <button class="tab" data-panel="panel-history">Price History</button>
+  <button class="tab" data-panel="panel-financials">Financials</button>
+  <button class="tab" data-panel="panel-resilience">Resilience</button>
+  <button class="tab" data-panel="panel-news">News &amp; Analysis</button>
+  <button class="tab" data-panel="panel-about">Profile</button>
+</nav>
+
+<!-- ── OVERVIEW ───────────────────────────────────────────────────── -->
+<div class="panel active" id="panel-overview">
+  <section class="metric-grid">
+    <div class="metric"><span class="metric-label">Market cap</span><span class="metric-value">{{ c.market_cap|money }}</span></div>
+    <div class="metric"><span class="metric-label">Profit margin</span><span class="metric-value">{{ c.profit_margin|percent }}</span></div>
+    <div class="metric"><span class="metric-label">Operating margin</span><span class="metric-value">{{ c.operating_margin|percent }}</span></div>
+    <div class="metric"><span class="metric-label">Return on equity</span><span class="metric-value">{{ c.return_on_equity|percent }}</span></div>
+    <div class="metric"><span class="metric-label">Cash on hand</span><span class="metric-value">{{ c.cash_on_hand|money }}</span></div>
+    <div class="metric"><span class="metric-label">Total debt</span><span class="metric-value">{{ c.total_debt|money }}</span></div>
+    <div class="metric"><span class="metric-label">Operating cash flow</span><span class="metric-value">{{ c.operating_cash_flow|money }}</span></div>
+    <div class="metric"><span class="metric-label">Free cash flow</span><span class="metric-value">{{ c.free_cash_flow|money }}</span></div>
+  </section>
+
+  <section class="card chart-card"><div id="price-chart"></div></section>
+</div>
+
+<!-- ── PRICE HISTORY ──────────────────────────────────────────────── -->
+<div class="panel" id="panel-history">
+  {% if crises %}
+  <section class="card">
+    <h2>Crisis report card</h2>
+    <p class="muted" style="margin-bottom:.9rem">How {{ c.ticker }} handled each major
+    market downturn: how far it fell from its pre-crisis peak, and how long it took
+    to reclaim that peak.</p>
+    <div class="crisis-grid">
+      {% for cr in crises %}
+      <div class="crisis-card tone-{{ cr.tone }}">
+        <div class="crisis-name">{{ cr.name }}</div>
+        <div class="crisis-fell">{{ '%.0f%%'|format(cr.fell * 100) }}</div>
+        <div class="crisis-recovery">
+          {% if cr.months is not none %}
+            recovered in {{ cr.months }} mo
+          {% else %}
+            peak not yet reclaimed
+          {% endif %}
+        </div>
+        <div class="crisis-verdict">{{ cr.label }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if drawdown_chart %}
+    <section class="card chart-card"><div id="drawdown-chart"></div></section>
+    <section class="card">
+      <h2>Reading this chart</h2>
+      <p class="muted">Every dip shows how far the stock traded below its previous
+      all-time high. Deep valleys are crashes; the climb back to 0% is the recovery.
+      This picture drives 35% of the resilience score.</p>
+    </section>
+  {% else %}
+    <section class="card"><p class="muted">Not enough price history for drawdown analysis.</p></section>
+  {% endif %}
+</div>
+
+<!-- ── FINANCIALS ─────────────────────────────────────────────────── -->
+<div class="panel" id="panel-financials">
+  {% if revenue_chart %}
+    <section class="card chart-card"><div id="revenue-chart"></div></section>
+  {% endif %}
+  {% if net_income_chart %}
+    <section class="card chart-card"><div id="net-income-chart"></div></section>
+  {% endif %}
+
+  <section class="card">
+    <h2>Balance sheet &amp; cash flow</h2>
+    <table class="data-table">
+      <tbody>
+        <tr><td>Cash &amp; equivalents</td><td>{{ c.cash_on_hand|money }}</td></tr>
+        <tr><td>Total debt</td><td>{{ c.total_debt|money }}</td></tr>
+        <tr><td>Shareholder equity</td><td>{{ c.total_equity|money }}</td></tr>
+        <tr><td>Debt / equity</td><td>{{ '%.0f%%'|format(c.debt_to_equity) if c.debt_to_equity is not none else '—' }}</td></tr>
+        <tr><td>Current ratio</td><td>{{ '%.2f'|format(c.current_ratio) if c.current_ratio is not none else '—' }}</td></tr>
+        <tr><td>Operating cash flow</td><td>{{ c.operating_cash_flow|money }}</td></tr>
+        <tr><td>Free cash flow</td><td>{{ c.free_cash_flow|money }}</td></tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<!-- ── RESILIENCE ─────────────────────────────────────────────────── -->
+<div class="panel" id="panel-resilience">
+  <section class="card">
+    <h2>Score breakdown
+      <a class="how-link" href="{{ url_for('methodology') }}">Methodology →</a>
+    </h2>
+    {% for comp in result.breakdown %}
+      <div class="component">
+        <div class="component-top">
+          <span>{{ comp.name }} <span class="muted">({{ (comp.weight * 100)|int }}%)</span></span>
+          <strong>{{ comp.score if comp.score is not none else 'N/A' }}</strong>
+        </div>
+        <div class="bar"><div class="bar-fill" style="width: {{ comp.score or 0 }}%"></div></div>
+        <p class="component-detail">{{ comp.detail }}</p>
+      </div>
+    {% endfor %}
+  </section>
+</div>
+
+<!-- ── NEWS & ANALYSIS ────────────────────────────────────────────── -->
+<div class="panel" id="panel-news">
+  {% if ai_analysis %}
+  <section class="card">
+    <h2>Analyst briefing <span class="muted-tag">AI generated</span></h2>
+    <p>{{ ai_analysis.news_summary }}</p>
+
+    <div class="two-col">
+      <div>
+        <h3 class="pos">Opportunities</h3>
+        <ul>{% for o in ai_analysis.opportunities %}<li>{{ o }}</li>{% endfor %}</ul>
+      </div>
+      <div>
+        <h3 class="neg">Risks</h3>
+        <ul>{% for r in ai_analysis.risks %}<li>{{ r }}</li>{% endfor %}</ul>
+      </div>
+    </div>
+
+    <h3>SWOT</h3>
+    <div class="swot-grid">
+      <div class="swot s"><h4>Strengths</h4><ul>{% for x in ai_analysis.swot.strengths %}<li>{{ x }}</li>{% endfor %}</ul></div>
+      <div class="swot w"><h4>Weaknesses</h4><ul>{% for x in ai_analysis.swot.weaknesses %}<li>{{ x }}</li>{% endfor %}</ul></div>
+      <div class="swot o"><h4>Opportunities</h4><ul>{% for x in ai_analysis.swot.opportunities %}<li>{{ x }}</li>{% endfor %}</ul></div>
+      <div class="swot t"><h4>Threats</h4><ul>{% for x in ai_analysis.swot.threats %}<li>{{ x }}</li>{% endfor %}</ul></div>
+    </div>
+  </section>
+  {% elif not ai_on %}
+  <section class="card ai-off">
+    <h2>Analyst briefing</h2>
+    <p class="muted">AI-generated SWOT, opportunities, and risk analysis activates when
+       you add an Anthropic API key. Copy <code>.env.example</code> to <code>.env</code>,
+       paste your key, restart. See README.</p>
+  </section>
+  {% endif %}
+
+  {% if articles %}
+  <section class="card">
+    <h2>Recent headlines</h2>
+    <ul class="news-list">
+      {% for a in articles %}
+        <li>
+          <a href="{{ a.link }}" target="_blank" rel="noreferrer">{{ a.title }}</a>
+          <span class="muted">{{ a.publisher }}{% if a.date %} · {{ a.date }}{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+
+<!-- ── PROFILE ────────────────────────────────────────────────────── -->
+<div class="panel" id="panel-about">
+  <section class="card">
+    <h2>About {{ c.name }}</h2>
+    {% if c.summary %}
+      <p class="about-text">{{ c.summary }}</p>
+    {% else %}
+      <p class="muted">No company profile available.</p>
+    {% endif %}
+  </section>
+</div>
+
+<script>
+  // Render all charts once on load
+  const chartData = {
+    'price-chart': {{ price_chart|safe if price_chart else 'null' }},
+    'drawdown-chart': {{ drawdown_chart|safe if drawdown_chart else 'null' }},
+    'revenue-chart': {{ revenue_chart|safe if revenue_chart else 'null' }},
+    'net-income-chart': {{ net_income_chart|safe if net_income_chart else 'null' }},
+  };
+  for (const [id, fig] of Object.entries(chartData)) {
+    const el = document.getElementById(id);
+    if (el && fig) Plotly.newPlot(id, fig.data, fig.layout, {responsive: true, displayModeBar: false});
+  }
+
+  // Tab switching — hide/show panels, then resize charts that were
+  // rendered while hidden (Plotly draws them at zero width otherwise).
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      const panel = document.getElementById(tab.dataset.panel);
+      panel.classList.add('active');
+      panel.querySelectorAll('.js-plotly-plot').forEach(p => Plotly.Plots.resize(p));
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+  <h1>How resilient is that company, really?</h1>
+  <p class="sub">
+    Search any public company to see 10 years of performance, financial health,
+    and a transparent Resilience Score — how well it survives downturns and bounces back.
+  </p>
+
+  <form action="{{ url_for('search') }}" method="get" class="search-form">
+    <input type="text" name="ticker" placeholder="Enter a ticker — AAPL, KO, DAL, NKE..."
+           autofocus autocomplete="off" required>
+    <button type="submit" class="btn">Analyze</button>
+  </form>
+
+  <p class="hint">
+    Try comparing rivals:
+    <a href="{{ url_for('compare') }}?tickers=KO,PEP">KO vs PEP</a> ·
+    <a href="{{ url_for('compare') }}?tickers=HD,LOW">HD vs LOW</a> ·
+    <a href="{{ url_for('compare') }}?tickers=DAL,UAL,LUV">Airlines</a>
+  </p>
+</section>
+
+{% if saved %}
+<section class="card">
+  <h2>Watchlist</h2>
+  <div class="chip-row">
+    {% for s in saved %}
+      <a class="chip" href="{{ url_for('company', ticker=s.ticker) }}">
+        {{ s.ticker }}{% if s.score %} · {{ s.score }}{% endif %}
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if recent %}
+<section class="card">
+  <h2>Recent searches</h2>
+  <div class="chip-row">
+    {% for r in recent %}
+      <a class="chip" href="{{ url_for('company', ticker=r.ticker) }}">{{ r.ticker }}</a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Methodology — Resilience Analyzer{% endblock %}
+
+{% block content %}
+<h1>How the Resilience Score works</h1>
+
+<section class="card">
+  <p>
+    The Resilience Score is a <strong>transparent, rules-based checklist</strong> —
+    not a machine-learning prediction. It measures five things financially durable
+    companies tend to share, scores each from 0 to 100, and combines them with
+    fixed weights. If data for a component isn't available, that component is
+    skipped and the remaining weights are re-balanced, so companies aren't
+    punished for missing data.
+  </p>
+</section>
+
+<section class="card">
+  <h2>The five components</h2>
+
+  <h3>1. Drawdown recovery — 35%</h3>
+  <p>
+    The heart of the score. We look at 10 years of stock prices and find the
+    <em>worst peak-to-trough fall</em>. A company that never fell more than 20%
+    scores far higher than one that lost 80% of its value. Then we check the
+    bounce-back: a stock trading near its old peak earns a recovery bonus.
+    Resilience isn't never falling — it's getting back up.
+  </p>
+
+  <h3>2. Revenue consistency — 20%</h3>
+  <p>
+    What fraction of recent years did revenue grow? Steady growers score high;
+    boom-and-bust revenue gets a volatility penalty.
+  </p>
+
+  <h3>3. Profitability — 15% <span class="muted">(sector-relative)</span></h3>
+  <p>
+    Net profit margin measured against what's <em>typical for the company's
+    sector</em> — a 10% margin is thin for a software company but healthy for a
+    grocer. Hitting the sector norm scores 75; beating it by a third scores 100.
+    Profitable companies have a cushion when times get hard.
+  </p>
+
+  <h3>4. Balance sheet strength — 15% <span class="muted">(sector-relative)</span></h3>
+  <p>
+    Debt-to-equity ratio, judged against the sector norm. Utilities and real
+    estate normally run leverage that would sink a tech company, so each sector
+    has its own bar: zero debt scores 100, debt at the sector norm scores 50,
+    twice the norm scores 0. Heavy debt relative to peers is the most common
+    reason companies don't survive downturns.
+  </p>
+
+  <h3>5. Cash generation — 15%</h3>
+  <p>
+    Positive operating cash flow earns 60 points. The remaining 40 scale with
+    cash-flow yield (cash flow relative to company size). Cash pays the bills
+    when credit markets freeze.
+  </p>
+</section>
+
+<section class="card">
+  <h2>Score labels</h2>
+  <table class="compare-table">
+    <tbody>
+      <tr><td><strong>75-100</strong></td><td>Highly Resilient</td></tr>
+      <tr><td><strong>55-74</strong></td><td>Resilient</td></tr>
+      <tr><td><strong>35-54</strong></td><td>Moderate</td></tr>
+      <tr><td><strong>0-34</strong></td><td>Fragile</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Honest limitations</h2>
+  <ul>
+    <li>Stock price history reflects the market's opinion, not just fundamentals.</li>
+    <li>yfinance provides ~4 years of statements, so revenue consistency sees a short window.</li>
+    <li>Sector benchmarks are broad averages — a specialty insurer and a retail bank share the "Financial Services" bar even though their economics differ.</li>
+    <li>This is an educational tool, <strong>not investment advice</strong>.</li>
+  </ul>
+</section>
+{% endblock %}

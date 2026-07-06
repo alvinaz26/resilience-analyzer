@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Compare — Resilience Analyzer{% endblock %}
+
+{% block content %}
+<h1>Compare companies</h1>
+
+<form action="{{ url_for('compare') }}" method="get" class="search-form">
+  <input type="text" name="tickers" placeholder="2-3 tickers, comma separated — e.g. KO,PEP"
+         value="{{ request.args.get('tickers', '') }}" required>
+  <button type="submit" class="btn">Compare</button>
+</form>
+
+{% if companies %}
+<!-- ── Score summary table ────────────────────────────────────────── -->
+<section class="card">
+  <table class="compare-table">
+    <thead>
+      <tr>
+        <th>Metric</th>
+        {% for c in companies %}<th>{{ c.ticker }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Resilience Score</td>
+        {% for r in results %}
+          <td><strong>{{ r.score if r.score is not none else '—' }}</strong>
+              <span class="muted">{{ r.label }}</span></td>
+        {% endfor %}
+      </tr>
+      <tr>
+        <td>Market cap</td>
+        {% for c in companies %}<td>{{ c.market_cap|money }}</td>{% endfor %}
+      </tr>
+      <tr>
+        <td>Profit margin</td>
+        {% for c in companies %}<td>{{ c.profit_margin|percent }}</td>{% endfor %}
+      </tr>
+      <tr>
+        <td>Return on equity</td>
+        {% for c in companies %}<td>{{ c.return_on_equity|percent }}</td>{% endfor %}
+      </tr>
+      <tr>
+        <td>Operating cash flow</td>
+        {% for c in companies %}<td>{{ c.operating_cash_flow|money }}</td>{% endfor %}
+      </tr>
+      <tr>
+        <td>Total debt</td>
+        {% for c in companies %}<td>{{ c.total_debt|money }}</td>{% endfor %}
+      </tr>
+      <tr>
+        <td></td>
+        {% for c in companies %}
+          <td><a href="{{ url_for('company', ticker=c.ticker) }}">Full analysis →</a></td>
+        {% endfor %}
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card"><div id="perf-chart"></div></section>
+<section class="card"><div id="score-chart"></div></section>
+
+<script>
+  Plotly.newPlot('perf-chart', JSON.parse('{{ perf_chart|safe }}').data,
+                 JSON.parse('{{ perf_chart|safe }}').layout, {responsive: true});
+  Plotly.newPlot('score-chart', JSON.parse('{{ score_chart|safe }}').data,
+                 JSON.parse('{{ score_chart|safe }}').layout, {responsive: true});
+</script>
+{% else %}
+<p class="hint">Ideas: KO,PEP (soda) · HD,LOW (home improvement) · DAL,UAL,LUV (airlines) · MCD,SBUX,CMG (food)</p>
+{% endif %}
+{% endblock %}
